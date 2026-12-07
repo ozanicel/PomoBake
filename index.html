@@ -1,70 +1,78 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Benim Web Sitem</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      max-width: 800px;
-      margin: 40px auto;
-      padding: 0 20px;
-      line-height: 1.6;
-      color: #222;
-    }
-    header, footer {
-      border-bottom: 1px solid #ddd;
-      padding-bottom: 12px;
-      margin-bottom: 24px;
-    }
-    footer {
-      border-top: 1px solid #ddd;
-      border-bottom: none;
-      padding-top: 12px;
-      margin-top: 32px;
-      font-size: 0.9rem;
-      color: #666;
-    }
-    nav a {
-      margin-right: 16px;
-      text-decoration: none;
-      color: #0066cc;
-    }
-  </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PomoBake</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <header>
-    <h1>Hoş Geldiniz</h1>
-    <nav>
-      <a href="#hakkimda">Hakkımda</a>
-      <a href="#projeler">Projeler</a>
-      <a href="#iletisim">İletişim</a>
-    </nav>
-  </header>
+  <div class="app-shell">
+    
+    <!-- ZONE A: Fixed Control Center (%40) -->
+    <header class="zone-a">
+      <div class="zone-a-left">
+        <div class="brand-row">
+          <h1 class="brand-title">PomoBake</h1>
+          <button id="lang-toggle-btn" class="lang-btn" type="button" title="Switch Language">
+            EN
+          </button>
+        </div>
+        <button id="spotify-toggle-btn" class="pill-btn spotify-btn" type="button">
+          SPOTIFY
+        </button>
+      </div>
 
-  <main>
-    <section id="hakkimda">
-      <h2>Hakkımda</h2>
-      <p>Bu sayfa, temel HTML yapısını göstermek için hazırlanmış basit bir başlangıç örneğidir.</p>
-    </section>
+      <div class="zone-a-center">
+        <div class="mode-bar">
+          <button class="mode-btn active" data-mode="25:5" type="button">25:5</button>
+          <button class="mode-btn" data-mode="50:10" type="button">50:10</button>
+        </div>
 
-    <section id="projeler">
-      <h2>Projeler</h2>
-      <ul>
-        <li>Kişisel blog sayfası</li>
-        <li>Basit görev listesi uygulaması</li>
-      </ul>
-    </section>
+        <div id="timer-display" class="timer-display">25:00</div>
+      </div>
 
-    <section id="iletisim">
-      <h2>İletişim</h2>
-      <p>Bana <a href="mailto:ornek@site.com">ornek@site.com</a> adresinden ulaşabilirsiniz.</p>
-    </section>
-  </main>
+      <div class="zone-a-right">
+        <button id="start-btn" class="action-btn primary" type="button" data-i18n="start">
+          START
+        </button>
+        <button id="reset-btn" class="action-btn secondary" type="button" data-i18n="reset">
+          RESET
+        </button>
+      </div>
+    </header>
 
-  <footer>
-    <p>&copy; 2026 Tüm hakları saklıdır.</p>
-  </footer>
+    <!-- ZONE B: 21:9 Kitchen & Oven Stage (%60) -->
+    <main class="zone-b">
+      <div id="oven-stage" class="oven-stage">
+        <!-- Real PNG stages will render here once added -->
+        <img id="stage-image" class="stage-image hidden" alt="Oven Stage" />
+
+        <!-- CSS Fallback Kitchen & Oven (shown while PNGs are pending) -->
+        <div id="fallback-kitchen" class="fallback-kitchen">
+          <div class="cabinet cabinet-left"></div>
+          
+          <div class="oven-unit">
+            <div class="oven-panel">
+              <span class="oven-knob"></span>
+              <span class="oven-knob"></span>
+            </div>
+            <div class="oven-window">
+              <div id="oven-glow" class="oven-glow"></div>
+              <div class="oven-rack"></div>
+              <div id="stage-status-text" class="stage-status-text" data-i18n="oven_ready">
+                Oven Ready • Waiting to Bake
+              </div>
+            </div>
+          </div>
+
+          <div class="cabinet cabinet-right"></div>
+        </div>
+      </div>
+    </main>
+
+  </div>
+  <script src="sound.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
