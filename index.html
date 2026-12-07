@@ -24,7 +24,10 @@
       </div>
 
       <div class="zone-a-center">
+        <!-- Modların üstünde açılan ince tarif seçici penceresi -->
+        
         <div class="mode-bar">
+          <div id="recipe-drawer" class="recipe-drawer hidden" role="listbox"></div>
           <button class="mode-btn active" data-mode="25:5" type="button">25:5</button>
           <button class="mode-btn" data-mode="50:10" type="button">50:10</button>
         </div>
@@ -54,14 +57,18 @@
           
           <div class="oven-unit">
             <div class="oven-panel">
-              <span class="oven-knob"></span>
-              <span class="oven-knob"></span>
+              <span id="active-recipe-badge" class="active-recipe-badge">🍪 Choco Cookie</span>
+              <div class="oven-knobs">
+                <span class="oven-knob"></span>
+                <span class="oven-knob"></span>
+              </div>
             </div>
             <div class="oven-window">
               <div id="oven-glow" class="oven-glow"></div>
+              <div id="stage-item-preview" class="stage-item-preview">🍪</div>
               <div class="oven-rack"></div>
-              <div id="stage-status-text" class="stage-status-text" data-i18n="oven_ready">
-                Oven Ready • Waiting to Bake
+              <div id="stage-status-text" class="stage-status-text">
+                Oven Ready • Stage 1/6
               </div>
             </div>
           </div>
@@ -72,6 +79,7 @@
     </main>
 
   </div>
+
   <script src="sound.js"></script>
   <script src="app.js"></script>
 </body>
