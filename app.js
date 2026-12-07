@@ -1,4 +1,4 @@
-// app.js - PomoBake Slice 2: Recipe Drawer, 6-Stage Baking Engine & i18n
+// app.js - PomoBake Slice 3: Edge Inventory Drawer, Spotify Mini Player & Auto-Break
 
 const TRANSLATIONS = {
   en: {
@@ -9,7 +9,13 @@ const TRANSLATIONS = {
     baking_stage: "Baking • Stage {stage}/6",
     paused_state: "Oven Paused • Stage {stage}/6",
     break_time: "Cooling Down • Take a Break",
-    baked_done: "Freshly Baked! • Stage 6/6"
+    baked_done: "Freshly Baked! • Stage 6/6",
+    spotify_title: "Cafe Vibes",
+    spotify_placeholder: "Paste Spotify playlist link...",
+    load: "Load",
+    inv_time_label: "TIME SPENT",
+    inventory_title: "BAKED GOODS",
+    inventory_empty: "No batches baked yet"
   },
   tr: {
     start: "BAŞLAT",
@@ -19,7 +25,13 @@ const TRANSLATIONS = {
     baking_stage: "Pişiriliyor • Aşama {stage}/6",
     paused_state: "Duraklatıldı • Aşama {stage}/6",
     break_time: "Soğuma Süreci • Mola Zamanı",
-    baked_done: "Taze Pişti! • Aşama 6/6"
+    baked_done: "Taze Pişti! • Aşama 6/6",
+    spotify_title: "Kafe Modu",
+    spotify_placeholder: "Spotify çalma listesi linki yapıştır...",
+    load: "Yükle",
+    inv_time_label: "GEÇİRİLEN SÜRE",
+    inventory_title: "PİŞEN ÜRÜNLER",
+    inventory_empty: "Henüz fırından ürün çıkmadı"
   }
 };
 
@@ -28,7 +40,6 @@ const MODES = {
   "50:10": { work: 50 * 60, break: 10 * 60 }
 };
 
-// Tarif Listesi (İleride yeni tarif eklemek için buraya obje eklemen yeterli)
 const RECIPES = [
   {
     id: "cookie",
@@ -51,7 +62,7 @@ const RECIPES = [
   {
     id: "sourdough",
     mode: "50:10",
-    icon: "🍞",
+    icon: "🥖",
     name: { en: "Sourdough Bread", tr: "Ekşi Mayalı Ekmek" }
   },
   {
@@ -68,6 +79,41 @@ const RECIPES = [
   }
 ];
 
+const DEFAULT_SPOTIFY_EMBED =
+  "https://open.spotify.com/embed/playlist/37i9dQZF1DWWQRwui0ExPn?utm_source=generator&theme=0";
+
+function getTodayDateKey() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function checkAndResetIfNewDay() {
+  const today = getTodayDateKey();
+  const savedDate = localStorage.getItem("pomobake_last_date");
+
+  if (savedDate !== today) {
+    localStorage.setItem("pomobake_last_date", today);
+    localStorage.setItem("pomobake_inventory", JSON.stringify({}));
+    localStorage.setItem("pomobake_focus_minutes", "0");
+    return true;
+  }
+  return false;
+}
+
+// Sayfa yüklenmeden önce tarih kontrolünü çalıştır
+checkAndResetIfNewDay();
+
+  function loadInventory() {
+  try {
+    return JSON.parse(localStorage.getItem("pomobake_inventory")) || {};
+  } catch {
+    return {};
+  }
+}
+
 // Uygulama Durumu (State)
 const state = {
   lang: localStorage.getItem("pomobake_lang") || "en",
@@ -79,7 +125,12 @@ const state = {
   intervalId: null,
   currentStage: 1,
   statusKey: "oven_ready",
-  isDrawerOpen: false
+  isDrawerOpen: false,
+  isSpotifyOpen: false,
+  isInventoryOpen: false,
+  inventory: loadInventory(),
+  totalFocusMinutes: Number(localStorage.getItem("pomobake_focus_minutes")) || 0,
+  spotifyEmbedUrl: localStorage.getItem("pomobake_spotify_url") || DEFAULT_SPOTIFY_EMBED
 };
 
 // DOM Elemanları
@@ -96,6 +147,22 @@ const activeRecipeBadge = document.getElementById("active-recipe-badge");
 const stageItemPreview = document.getElementById("stage-item-preview");
 const stageStatusText = document.getElementById("stage-status-text");
 
+// Sağ Kenar Envanter & Spotify DOM Elemanları
+const inventoryDrawer = document.getElementById("inventory-drawer");
+const inventoryToggleBtn = document.getElementById("inventory-toggle-btn");
+const inventoryCountPill = document.getElementById("inventory-count-pill");
+const invTimeLabel = document.getElementById("inv-time-label");
+const inventoryPopoverTitle = document.getElementById("inventory-popover-title");
+const totalFocusStat = document.getElementById("total-focus-stat");
+const bakedItemsList = document.getElementById("baked-items-list");
+
+const spotifyToggleBtn = document.getElementById("spotify-toggle-btn");
+const spotifyPopover = document.getElementById("spotify-popover");
+const spotifyCloseBtn = document.getElementById("spotify-close-btn");
+const spotifyIframe = document.getElementById("spotify-iframe");
+const spotifyUrlInput = document.getElementById("spotify-url-input");
+const spotifyLoadBtn = document.getElementById("spotify-load-btn");
+
 // Çeviri Yardımcısı
 function t(key, vars = {}) {
   let str = TRANSLATIONS[state.lang]?.[key] || TRANSLATIONS.en[key] || key;
@@ -105,12 +172,118 @@ function t(key, vars = {}) {
   return str;
 }
 
-// Aktif Tarifi Bul
 function getSelectedRecipe() {
   return RECIPES.find(r => r.id === state.selectedRecipeId) || RECIPES[0];
 }
 
-// İlerlemeye Göre 1–6 Arası Pişirme Aşamasını Hesapla
+// =========================================
+// FIRIN ENVANTERİ & İSTATİSTİKLER
+// =========================================
+
+function toggleInventoryPopover(forceState) {
+  const nextState = typeof forceState === "boolean" ? forceState : !state.isInventoryOpen;
+  state.isInventoryOpen = nextState;
+  inventoryDrawer.classList.toggle("is-open", nextState);
+}
+
+function formatFocusDuration(minutes) {
+  if (minutes < 60) {
+    return state.lang === "tr" ? `${minutes}dk` : `${minutes}m`;
+  }
+  const hrs = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  if (state.lang === "tr") {
+    return mins > 0 ? `${hrs}s ${mins}dk` : `${hrs}s`;
+  }
+  return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
+}
+
+function renderInventory() {
+  totalFocusStat.textContent = formatFocusDuration(state.totalFocusMinutes);
+  bakedItemsList.innerHTML = "";
+
+  const entries = Object.entries(state.inventory).filter(([, count]) => count > 0);
+  const totalBaked = entries.reduce((sum, [, count]) => sum + count, 0);
+  inventoryCountPill.textContent = String(totalBaked);
+
+  if (entries.length === 0) {
+    const emptySpan = document.createElement("span");
+    emptySpan.className = "inventory-empty";
+    emptySpan.textContent = t("inventory_empty");
+    bakedItemsList.appendChild(emptySpan);
+    return;
+  }
+
+  entries.forEach(([recipeId, count]) => {
+    const recipe = RECIPES.find(r => r.id === recipeId);
+    if (!recipe) return;
+
+    const slot = document.createElement("div");
+    slot.className = "baked-slot";
+    const name = recipe.name[state.lang] || recipe.name.en;
+    slot.title = `${name} (x${count})`;
+    slot.innerHTML = `
+      <span class="baked-slot-icon">${recipe.icon}</span>
+      <span class="baked-slot-count">x${count}</span>
+    `;
+    bakedItemsList.appendChild(slot);
+  });
+}
+
+function recordCompletedBake() {
+  const recipe = getSelectedRecipe();
+  const earnedMinutes = Math.round(MODES[state.mode].work / 60);
+
+  state.inventory[recipe.id] = (state.inventory[recipe.id] || 0) + 1;
+  state.totalFocusMinutes += earnedMinutes;
+
+  localStorage.setItem("pomobake_inventory", JSON.stringify(state.inventory));
+  localStorage.setItem("pomobake_focus_minutes", String(state.totalFocusMinutes));
+
+  renderInventory();
+}
+
+// =========================================
+// SPOTIFY MİNİ OYNATICI KONTROLÜ
+// =========================================
+
+function toggleSpotifyPopover(forceState) {
+  const nextState = typeof forceState === "boolean" ? forceState : !state.isSpotifyOpen;
+  state.isSpotifyOpen = nextState;
+  spotifyPopover.classList.toggle("is-closed", !nextState);
+  spotifyToggleBtn.classList.toggle("active", nextState);
+}
+
+function parseSpotifyToEmbedUrl(rawUrl) {
+  if (!rawUrl) return null;
+  const trimmed = rawUrl.trim();
+  const match = trimmed.match(/open\.spotify\.com\/(playlist|album|track|episode)\/([a-zA-Z0-9]+)/);
+  if (!match) return null;
+  const [, type, id] = match;
+  return `https://open.spotify.com/embed/${type}/${id}?utm_source=generator&theme=0`;
+}
+
+function handleLoadCustomSpotify() {
+  const embedUrl = parseSpotifyToEmbedUrl(spotifyUrlInput.value);
+  if (!embedUrl) {
+    spotifyUrlInput.style.borderColor = "#d9534f";
+    setTimeout(() => {
+      spotifyUrlInput.style.borderColor = "";
+    }, 1200);
+    return;
+  }
+
+  state.spotifyEmbedUrl = embedUrl;
+  localStorage.setItem("pomobake_spotify_url", embedUrl);
+  spotifyIframe.src = embedUrl;
+  spotifyUrlInput.value = "";
+  if (typeof playClickSound === "function") playClickSound();
+}
+
+// =========================================
+// 6 AŞAMALI PİŞİRME & TARİF ÇEKMECESİ
+// =========================================
+
 function calculateStage() {
   if (state.phase === "break") return 6;
   const totalWork = MODES[state.mode].work;
@@ -118,25 +291,20 @@ function calculateStage() {
   if (elapsed <= 0) return 1;
   if (state.remainingSeconds <= 0) return 6;
 
-  // Süreyi 5 aktif pişirme dilimine böl (Stage 1 -> Stage 5, bitişte Stage 6)
-  const progress = elapsed / totalWork; // 0.0 -> 1.0
-  const stage = Math.min(5, Math.floor(progress * 5) + 1);
-  return stage;
+  const progress = elapsed / totalWork;
+  return Math.min(5, Math.floor(progress * 5) + 1);
 }
 
-// Gerçek PNG Varsa Göster, Yoksa CSS Fallback Fırını Göster
 function updateStageVisuals() {
   const recipe = getSelectedRecipe();
   const stage = calculateStage();
   state.currentStage = stage;
 
-  // Fırın içi rozet ve ikon güncellemesi
   const recipeName = recipe.name[state.lang] || recipe.name.en;
   activeRecipeBadge.textContent = `${recipe.icon} ${recipeName}`;
   stageItemPreview.textContent = recipe.icon;
   stageStatusText.textContent = t(state.statusKey, { stage });
 
-  // Gerçek PNG kontrolü: assets/recipes/<id>/stage_<1..6>.png
   const imgPath = `assets/recipes/${recipe.id}/stage_${stage}.png`;
   const tester = new Image();
   tester.onload = () => {
@@ -151,8 +319,6 @@ function updateStageVisuals() {
   tester.src = imgPath;
 }
 
-// Tarif Çekmecesini Oluştur ve Aç/Kapat
-// Tarif Çekmecesini Oluştur ve Aç/Kapat (Sadece İkonlar)
 function renderRecipeDrawer(targetMode) {
   const filtered = RECIPES.filter(r => r.mode === targetMode);
   recipeDrawer.innerHTML = "";
@@ -163,7 +329,7 @@ function renderRecipeDrawer(targetMode) {
     btn.className = "recipe-option" + (recipe.id === state.selectedRecipeId ? " selected" : "");
 
     const name = recipe.name[state.lang] || recipe.name.en;
-    btn.title = name; // Fare üzerine gelince tarif adını gösterir
+    btn.title = name;
     btn.setAttribute("aria-label", name);
     btn.innerHTML = `<span class="recipe-option-icon">${recipe.icon}</span>`;
 
@@ -181,7 +347,6 @@ function openRecipeDrawer(targetMode) {
   recipeDrawer.classList.remove("hidden");
   state.isDrawerOpen = true;
 
-  // Tıklanan mod butonunun (25:5 veya 50:10) tam merkezini bul ve kutuyu ortala
   const activeBtn = document.querySelector(`.mode-btn[data-mode="${targetMode}"]`);
   const modeBar = document.querySelector(".mode-bar");
   if (activeBtn && modeBar) {
@@ -197,14 +362,12 @@ function closeRecipeDrawer() {
   state.isDrawerOpen = false;
 }
 
-// Tarif Seçildiğinde Uygula
 function selectRecipe(recipe) {
   if (typeof playClickSound === "function") playClickSound();
 
   state.selectedRecipeId = recipe.id;
   localStorage.setItem("pomobake_recipe", recipe.id);
 
-  // Eğer seçilen tarif farklı bir moda aitse o moda geç
   if (state.mode !== recipe.mode) {
     state.mode = recipe.mode;
     modeBtns.forEach(btn => {
@@ -218,17 +381,25 @@ function selectRecipe(recipe) {
   closeRecipeDrawer();
 }
 
-// Dili Arayüze Uygula
 function applyLanguage() {
   document.documentElement.lang = state.lang;
   langToggleBtn.textContent = state.lang.toUpperCase();
 
   startBtn.textContent = state.isRunning ? t("pause") : t("start");
   resetBtn.textContent = t("reset");
+
+  invTimeLabel.textContent = t("inv_time_label");
+  inventoryPopoverTitle.textContent = t("inventory_title");
+
+  const spotifyTitleEl = spotifyPopover.querySelector("[data-i18n='spotify_title']");
+  if (spotifyTitleEl) spotifyTitleEl.textContent = t("spotify_title");
+  spotifyUrlInput.placeholder = t("spotify_placeholder");
+  spotifyLoadBtn.textContent = t("load");
+
   updateStageVisuals();
+  renderInventory();
 }
 
-// Saniyeyi MM:SS Formatına Çevir ve Göster
 function updateTimerDisplay() {
   const mins = Math.floor(state.remainingSeconds / 60);
   const secs = state.remainingSeconds % 60;
@@ -238,7 +409,6 @@ function updateTimerDisplay() {
   document.title = `${formatted} • PomoBake`;
 }
 
-// Fırın Durumunu Güncelle
 function setOvenVisualState(isBaking, statusKey) {
   state.statusKey = statusKey;
   if (isBaking) {
@@ -249,7 +419,26 @@ function setOvenVisualState(isBaking, statusKey) {
   updateStageVisuals();
 }
 
-// Sayacı Başlat / Duraklat
+// =========================================
+// ZAMANLAYICI & OTOMATİK MOLA DÖNGÜSÜ
+// =========================================
+
+function startCountdownLoop() {
+  clearInterval(state.intervalId);
+  state.isRunning = true;
+  startBtn.textContent = t("pause");
+
+  state.intervalId = setInterval(() => {
+    if (state.remainingSeconds > 0) {
+      state.remainingSeconds--;
+      updateTimerDisplay();
+      updateStageVisuals();
+    } else {
+      handlePhaseComplete();
+    }
+  }, 1000);
+}
+
 function toggleTimer() {
   closeRecipeDrawer();
 
@@ -261,45 +450,34 @@ function toggleTimer() {
     setOvenVisualState(false, "paused_state");
   } else {
     if (typeof playOvenDing === "function") playOvenDing();
-    state.isRunning = true;
-    startBtn.textContent = t("pause");
     const statusKey = state.phase === "work" ? "baking_stage" : "break_time";
     setOvenVisualState(state.phase === "work", statusKey);
-
-    state.intervalId = setInterval(() => {
-      if (state.remainingSeconds > 0) {
-        state.remainingSeconds--;
-        updateTimerDisplay();
-        updateStageVisuals();
-      } else {
-        handlePhaseComplete();
-      }
-    }, 1000);
+    startCountdownLoop();
   }
 }
 
-// Süre Dolduğunda Faz Geçişi
 function handlePhaseComplete() {
   clearInterval(state.intervalId);
-  state.isRunning = false;
-  startBtn.textContent = t("start");
 
   if (typeof playOvenDing === "function") playOvenDing();
 
   if (state.phase === "work") {
+    recordCompletedBake();
     state.phase = "break";
     state.remainingSeconds = MODES[state.mode].break;
-    setOvenVisualState(false, "baked_done");
+    setOvenVisualState(false, "break_time");
+    updateTimerDisplay();
+    startCountdownLoop();
   } else {
+    state.isRunning = false;
     state.phase = "work";
     state.remainingSeconds = MODES[state.mode].work;
+    startBtn.textContent = t("start");
     setOvenVisualState(false, "oven_ready");
+    updateTimerDisplay();
   }
-
-  updateTimerDisplay();
 }
 
-// Sayacı Sıfırla
 function resetTimer() {
   if (typeof playClickSound === "function") playClickSound();
 
@@ -313,7 +491,6 @@ function resetTimer() {
   updateTimerDisplay();
 }
 
-// Mod Butonuna Tıklama (Hem modu seçer hem üstte tarif penceresini açar)
 function handleModeButtonClick(e, targetMode) {
   e.stopPropagation();
   if (typeof playClickSound === "function") playClickSound();
@@ -326,7 +503,6 @@ function handleModeButtonClick(e, targetMode) {
       btn.classList.toggle("active", btn.dataset.mode === targetMode);
     });
 
-    // O moda ait ilk tarifi varsayılan olarak seç
     const defaultRecipe = RECIPES.find(r => r.mode === targetMode);
     if (defaultRecipe) {
       state.selectedRecipeId = defaultRecipe.id;
@@ -336,7 +512,6 @@ function handleModeButtonClick(e, targetMode) {
     resetTimer();
     openRecipeDrawer(targetMode);
   } else {
-    // Aynı moda tekrar tıklandıysa çekmeceyi aç/kapat
     if (state.isDrawerOpen) {
       closeRecipeDrawer();
     } else {
@@ -345,7 +520,10 @@ function handleModeButtonClick(e, targetMode) {
   }
 }
 
-// Event Listener'lar
+// =========================================
+// EVENT LISTENER'LAR
+// =========================================
+
 startBtn.addEventListener("click", toggleTimer);
 resetBtn.addEventListener("click", resetTimer);
 
@@ -360,12 +538,50 @@ modeBtns.forEach(btn => {
   btn.addEventListener("click", (e) => handleModeButtonClick(e, btn.dataset.mode));
 });
 
-// Sayfada boş bir yere tıklanınca tarif çekmecesini kapat
-document.addEventListener("click", () => {
-  if (state.isDrawerOpen) closeRecipeDrawer();
+// Sağ Kenar Envanter Çekmecesi Aç/Kapat
+inventoryToggleBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (typeof playClickSound === "function") playClickSound();
+  closeRecipeDrawer();
+  if (state.isSpotifyOpen) toggleSpotifyPopover(false);
+  toggleInventoryPopover();
 });
 
-// Klavye Kısayolları (Space: Başlat/Duraklat, R: Sıfırla, Esc: Çekmeceyi Kapat)
+inventoryDrawer.addEventListener("click", (e) => {
+  e.stopPropagation();
+});
+
+// Spotify Aç/Kapat
+spotifyToggleBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (typeof playClickSound === "function") playClickSound();
+  closeRecipeDrawer();
+  if (state.isInventoryOpen) toggleInventoryPopover(false);
+  toggleSpotifyPopover();
+});
+
+spotifyCloseBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  toggleSpotifyPopover(false);
+});
+
+spotifyPopover.addEventListener("click", (e) => {
+  e.stopPropagation();
+});
+
+spotifyLoadBtn.addEventListener("click", handleLoadCustomSpotify);
+spotifyUrlInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") handleLoadCustomSpotify();
+});
+
+// Dışarı tıklayınca açık pencereleri kapat
+document.addEventListener("click", () => {
+  if (state.isDrawerOpen) closeRecipeDrawer();
+  if (state.isSpotifyOpen) toggleSpotifyPopover(false);
+  if (state.isInventoryOpen) toggleInventoryPopover(false);
+});
+
+// Klavye Kısayolları
 document.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
 
@@ -374,19 +590,24 @@ document.addEventListener("keydown", (e) => {
     toggleTimer();
   } else if (e.key.toLowerCase() === "r") {
     resetTimer();
-  } else if (e.key === "Escape" && state.isDrawerOpen) {
-    closeRecipeDrawer();
+  } else if (e.key === "Escape") {
+    if (state.isDrawerOpen) closeRecipeDrawer();
+    if (state.isSpotifyOpen) toggleSpotifyPopover(false);
+    if (state.isInventoryOpen) toggleInventoryPopover(false);
   }
 });
 
-// İlk Yükleme (Kaydedilmiş tarife göre başlangıç modunu eşitle)
+// İlk Yükleme
 (function init() {
   const initialRecipe = getSelectedRecipe();
   state.mode = initialRecipe.mode;
   state.remainingSeconds = MODES[state.mode].work;
+  spotifyIframe.src = state.spotifyEmbedUrl;
+
   modeBtns.forEach(btn => {
     btn.classList.toggle("active", btn.dataset.mode === state.mode);
   });
+
   applyLanguage();
   updateTimerDisplay();
 })();

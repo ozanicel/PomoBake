@@ -18,16 +18,47 @@
             EN
           </button>
         </div>
-        <button id="spotify-toggle-btn" class="pill-btn spotify-btn" type="button">
-          SPOTIFY
-        </button>
+
+        <div class="spotify-wrapper">
+          <button id="spotify-toggle-btn" class="pill-btn spotify-btn" type="button">
+            SPOTIFY
+          </button>
+
+          <!-- Spotify Mini Oynatıcı Penceresi -->
+          <div id="spotify-popover" class="spotify-popover is-closed">
+            <div class="spotify-popover-header">
+              <span data-i18n="spotify_title">Cafe Vibes</span>
+              <button id="spotify-close-btn" class="icon-close-btn" type="button" aria-label="Close">✕</button>
+            </div>
+            <iframe
+              id="spotify-iframe"
+              style="border-radius: 10px;"
+              src="https://open.spotify.com/embed/playlist/37i9dQZF1DWWQRwui0ExPn?utm_source=generator&theme=0"
+              width="100%"
+              height="152"
+              frameBorder="0"
+              allowfullscreen=""
+              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+              loading="lazy">
+            </iframe>
+            <div class="spotify-custom-row">
+              <input
+                id="spotify-url-input"
+                type="text"
+                placeholder="Paste Spotify playlist link..."
+                aria-label="Spotify playlist URL"
+              />
+              <button id="spotify-load-btn" type="button" data-i18n="load">Load</button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="zone-a-center">
-        <!-- Modların üstünde açılan ince tarif seçici penceresi -->
-        
         <div class="mode-bar">
+          <!-- Modların üstünde açılan mini tarif seçici penceresi -->
           <div id="recipe-drawer" class="recipe-drawer hidden" role="listbox"></div>
+
           <button class="mode-btn active" data-mode="25:5" type="button">25:5</button>
           <button class="mode-btn" data-mode="50:10" type="button">50:10</button>
         </div>
@@ -35,6 +66,7 @@
         <div id="timer-display" class="timer-display">25:00</div>
       </div>
 
+      <!-- BAŞLAT / SIFIRLA Eski Orijinal Konumunda -->
       <div class="zone-a-right">
         <button id="start-btn" class="action-btn primary" type="button" data-i18n="start">
           START
@@ -45,13 +77,38 @@
       </div>
     </header>
 
+    <!-- EN SAĞ KENARA YAPIŞIK ÇİZGİ & SOLA AÇILAN ENVANTER ÇEKMECESİ -->
+    <aside id="inventory-drawer" class="inventory-edge-drawer">
+      <button id="inventory-toggle-btn" class="inventory-edge-tab" type="button" aria-label="Toggle Inventory">
+        <span class="edge-line"></span>
+        <span id="inventory-count-pill" class="edge-badge">0</span>
+      </button>
+
+      <div class="inventory-drawer-panel">
+        <!-- Bölüm 1: Geçirilen Süre -->
+        <div class="inv-section">
+          <div id="inv-time-label" class="inv-section-title">TIME SPENT</div>
+          <div class="inv-time-card">
+            <span class="inv-time-icon">⏱️</span>
+            <span id="total-focus-stat" class="inv-time-value">0m</span>
+          </div>
+        </div>
+
+        <!-- Bölüm 2: Pişen Ürünler -->
+        <div class="inv-section">
+          <div id="inventory-popover-title" class="inv-section-title">BAKED GOODS</div>
+          <div id="baked-items-list" class="baked-items-grid">
+            <span class="inventory-empty">No batches baked yet</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
     <!-- ZONE B: 21:9 Kitchen & Oven Stage (%60) -->
     <main class="zone-b">
       <div id="oven-stage" class="oven-stage">
-        <!-- Real PNG stages will render here once added -->
         <img id="stage-image" class="stage-image hidden" alt="Oven Stage" />
 
-        <!-- CSS Fallback Kitchen & Oven (shown while PNGs are pending) -->
         <div id="fallback-kitchen" class="fallback-kitchen">
           <div class="cabinet cabinet-left"></div>
           

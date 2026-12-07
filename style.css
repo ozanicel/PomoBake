@@ -441,3 +441,257 @@ body {
   font-size: 0.95rem;
   line-height: 1;
 }
+
+/* =========================================
+   SLICE 3: En Sağa Yapışık Çizgi & Sola Açılan Envanter
+   ========================================= */
+
+/* Sağ kenara sabitlenmiş çekmece kapsayıcısı */
+.inventory-edge-drawer {
+  position: fixed;
+  top: 20%;
+  right: 0;
+  transform: translateY(-50%) translateX(100%);
+  display: flex;
+  align-items: center;
+  z-index: 60;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Açık durum: sola doğru kayar */
+.inventory-edge-drawer.is-open {
+  transform: translateY(-50%) translateX(0);
+}
+
+/* Ekranın en sağ kenarına yapışık ince çizgi tutamacı */
+.inventory-edge-tab {
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 84px;
+  background: #1c1613;
+  border: 1px solid #382c25;
+  border-right: none;
+  border-radius: 10px 0 0 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: -4px 0 16px rgba(0, 0, 0, 0.45);
+  transition: width 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.inventory-edge-tab:hover,
+.inventory-edge-drawer.is-open .inventory-edge-tab {
+  width: 26px;
+  background: #261e1a;
+  border-color: #e08b44;
+}
+
+/* Dikey ince çizgi göstergesi */
+.edge-line {
+  width: 3px;
+  height: 32px;
+  border-radius: 999px;
+  background: #e08b44;
+  opacity: 0.85;
+}
+
+.edge-badge {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #f3d5b5;
+  line-height: 1;
+}
+
+/* Sola açılan ana envanter paneli */
+.inventory-drawer-panel {
+  width: 250px;
+  padding: 14px;
+  background: #1c1613;
+  border: 1px solid #382c25;
+  border-right: none;
+  border-radius: 14px 0 0 14px;
+  box-shadow: -12px 10px 32px rgba(0, 0, 0, 0.75);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.inv-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inv-section-title {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #9e8c7e;
+  text-transform: uppercase;
+}
+
+/* Bölüm 1: Geçirilen Süre Kartı */
+.inv-time-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #13100e;
+  border: 1px solid #2e241e;
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+
+.inv-time-icon {
+  font-size: 1.05rem;
+}
+
+.inv-time-value {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #f3d5b5;
+}
+
+/* Bölüm 2: Pişen Ürünler Izgarası */
+.baked-items-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  max-height: 165px;
+  overflow-y: auto;
+}
+
+.inventory-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 12px 6px;
+  font-size: 0.74rem;
+  color: #9e8c7e;
+  font-style: italic;
+  background: #13100e;
+  border: 1px dashed #2e241e;
+  border-radius: 10px;
+}
+
+.baked-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: #13100e;
+  border: 1px solid #2e241e;
+  border-radius: 10px;
+  padding: 8px 4px;
+}
+
+.baked-slot-icon {
+  font-size: 1.35rem;
+  line-height: 1.1;
+}
+
+.baked-slot-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #f3d5b5;
+}
+/* =========================================
+   SPOTIFY MİNİ OYNATICI PENCERESİ
+   ========================================= */
+
+.spotify-wrapper {
+  position: relative;
+  display: inline-block;
+  margin-top: 8px;
+}
+
+.spotify-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  width: 300px;
+  padding: 10px;
+  background: #1c1613;
+  border: 1px solid #382c25;
+  border-radius: 14px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.75);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.spotify-popover.is-closed {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px) scale(0.98);
+}
+
+.spotify-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #f3d5b5;
+  padding: 0 2px;
+}
+
+.icon-close-btn {
+  background: transparent;
+  border: none;
+  color: #9e8c7e;
+  font-size: 0.85rem;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.icon-close-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.spotify-custom-row {
+  display: flex;
+  gap: 6px;
+}
+
+.spotify-custom-row input {
+  flex: 1;
+  min-width: 0;
+  background: #13100e;
+  border: 1px solid #382c25;
+  border-radius: 8px;
+  padding: 6px 8px;
+  color: #f5ebe0;
+  font-size: 0.74rem;
+  outline: none;
+}
+
+.spotify-custom-row input:focus {
+  border-color: #e08b44;
+}
+
+.spotify-custom-row button {
+  background: #28201b;
+  border: 1px solid #382c25;
+  color: #f3d5b5;
+  border-radius: 8px;
+  padding: 0 10px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.spotify-custom-row button:hover {
+  background: #362b24;
+  border-color: #e08b44;
+}
