@@ -333,6 +333,10 @@ function renderRecipeDrawer(targetMode) {
     btn.setAttribute("aria-label", name);
     btn.innerHTML = `<span class="recipe-option-icon">${recipe.icon}</span>`;
 
+    btn.addEventListener("mouseenter", () => {
+      if (typeof playRecipeHoverSound === "function") playRecipeHoverSound();
+    });
+
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       selectRecipe(recipe);
@@ -342,10 +346,35 @@ function renderRecipeDrawer(targetMode) {
   });
 }
 
+let drawerCloseTimeout = null;
+let hoveredDrawerMode = null;
+
+function cancelDrawerClose() {
+  if (drawerCloseTimeout) {
+    clearTimeout(drawerCloseTimeout);
+    drawerCloseTimeout = null;
+  }
+}
+
+function scheduleDrawerClose() {
+  cancelDrawerClose();
+  drawerCloseTimeout = setTimeout(() => {
+    closeRecipeDrawer();
+  }, 180); // Fareyi butondan çekmeceye kaydırırken kapanmaması için 180ms tolerans
+}
+
 function openRecipeDrawer(targetMode) {
+  cancelDrawerClose();
+  const isNewOpen = !state.isDrawerOpen || hoveredDrawerMode !== targetMode;
+  hoveredDrawerMode = targetMode;
+
   renderRecipeDrawer(targetMode);
   recipeDrawer.classList.remove("hidden");
   state.isDrawerOpen = true;
+
+  if (isNewOpen && typeof playHoverTick === "function") {
+    playHoverTick();
+  }
 
   const activeBtn = document.querySelector(`.mode-btn[data-mode="${targetMode}"]`);
   const modeBar = document.querySelector(".mode-bar");
@@ -358,12 +387,14 @@ function openRecipeDrawer(targetMode) {
 }
 
 function closeRecipeDrawer() {
+  cancelDrawerClose();
+  hoveredDrawerMode = null;
   recipeDrawer.classList.add("hidden");
   state.isDrawerOpen = false;
 }
 
 function selectRecipe(recipe) {
-  if (typeof playClickSound === "function") playClickSound();
+  if (typeof playRecipeSelectSound === "function") playRecipeSelectSound();
 
   state.selectedRecipeId = recipe.id;
   localStorage.setItem("pomobake_recipe", recipe.id);
@@ -373,7 +404,7 @@ function selectRecipe(recipe) {
     modeBtns.forEach(btn => {
       btn.classList.toggle("active", btn.dataset.mode === recipe.mode);
     });
-    resetTimer();
+    resetTimer(true); // Mod değişirken reset sesi çalmasın, tarif seçim sesi duyulsun
   } else {
     updateStageVisuals();
   }
@@ -478,8 +509,8 @@ function handlePhaseComplete() {
   }
 }
 
-function resetTimer() {
-  if (typeof playClickSound === "function") playClickSound();
+function resetTimer(silent = false) {
+  if (!silent && typeof playResetSound === "function") playResetSound();
 
   clearInterval(state.intervalId);
   state.isRunning = false;
@@ -495,9 +526,7 @@ function handleModeButtonClick(e, targetMode) {
   e.stopPropagation();
   if (typeof playClickSound === "function") playClickSound();
 
-  const isSameMode = state.mode === targetMode;
-
-  if (!isSameMode) {
+  if (state.mode !== targetMode) {
     state.mode = targetMode;
     modeBtns.forEach(btn => {
       btn.classList.toggle("active", btn.dataset.mode === targetMode);
@@ -509,15 +538,9 @@ function handleModeButtonClick(e, targetMode) {
       localStorage.setItem("pomobake_recipe", defaultRecipe.id);
     }
 
-    resetTimer();
-    openRecipeDrawer(targetMode);
-  } else {
-    if (state.isDrawerOpen) {
-      closeRecipeDrawer();
-    } else {
-      openRecipeDrawer(targetMode);
-    }
+    resetTimer(true);
   }
+  openRecipeDrawer(targetMode);
 }
 
 // =========================================
@@ -525,18 +548,29 @@ function handleModeButtonClick(e, targetMode) {
 // =========================================
 
 startBtn.addEventListener("click", toggleTimer);
-resetBtn.addEventListener("click", resetTimer);
+resetBtn.addEventListener("click", () => resetTimer(false));
 
 langToggleBtn.addEventListener("click", () => {
+  if (typeof playClickSound === "function") playClickSound();
   state.lang = state.lang === "en" ? "tr" : "en";
   localStorage.setItem("pomobake_lang", state.lang);
-  if (state.isDrawerOpen) renderRecipeDrawer(state.mode);
+  if (state.isDrawerOpen) renderRecipeDrawer(hoveredDrawerMode || state.mode);
   applyLanguage();
 });
 
 modeBtns.forEach(btn => {
-  btn.addEventListener("click", (e) => handleModeButtonClick(e, btn.dataset.mode));
+  const targetMode = btn.dataset.mode;
+  btn.addEventListener("mouseenter", () => {
+    if (state.isSpotifyOpen) toggleSpotifyPopover(false);
+    if (state.isInventoryOpen) toggleInventoryPopover(false);
+    openRecipeDrawer(targetMode);
+  });
+  btn.addEventListener("mouseleave", scheduleDrawerClose);
+  btn.addEventListener("click", (e) => handleModeButtonClick(e, targetMode));
 });
+
+recipeDrawer.addEventListener("mouseenter", cancelDrawerClose);
+recipeDrawer.addEventListener("mouseleave", scheduleDrawerClose);
 
 // Sağ Kenar Envanter Çekmecesi Aç/Kapat
 inventoryToggleBtn.addEventListener("click", (e) => {
@@ -554,7 +588,7 @@ inventoryDrawer.addEventListener("click", (e) => {
 // Spotify Aç/Kapat
 spotifyToggleBtn.addEventListener("click", (e) => {
   e.stopPropagation();
-  if (typeof playClickSound === "function") playClickSound();
+  if (typeof playSpotifySound === "function") playSpotifySound();
   closeRecipeDrawer();
   if (state.isInventoryOpen) toggleInventoryPopover(false);
   toggleSpotifyPopover();
@@ -562,9 +596,9 @@ spotifyToggleBtn.addEventListener("click", (e) => {
 
 spotifyCloseBtn.addEventListener("click", (e) => {
   e.stopPropagation();
+  if (typeof playSpotifySound === "function") playSpotifySound();
   toggleSpotifyPopover(false);
 });
-
 spotifyPopover.addEventListener("click", (e) => {
   e.stopPropagation();
 });
