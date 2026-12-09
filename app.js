@@ -15,7 +15,8 @@ const TRANSLATIONS = {
     load: "Load",
     inv_time_label: "TIME SPENT",
     inventory_title: "BAKED GOODS",
-    inventory_empty: "No batches baked yet"
+    inventory_empty: "No batches baked yet",
+    select_recipe_idle: "Select a Recipe • Oven Idle",
   },
   tr: {
     start: "BAŞLAT",
@@ -31,7 +32,8 @@ const TRANSLATIONS = {
     load: "Yükle",
     inv_time_label: "GEÇİRİLEN SÜRE",
     inventory_title: "PİŞEN ÜRÜNLER",
-    inventory_empty: "Henüz fırından ürün çıkmadı"
+    inventory_empty: "Henüz fırından ürün çıkmadı",
+    select_recipe_idle: "Tarif Seçin • Fırın Beklemede",
   }
 };
 
@@ -118,13 +120,13 @@ checkAndResetIfNewDay();
 const state = {
   lang: localStorage.getItem("pomobake_lang") || "en",
   mode: "25:5",
-  selectedRecipeId: localStorage.getItem("pomobake_recipe") || "cookie",
+  selectedRecipeId: null,
   phase: "work", // "work" | "break"
   remainingSeconds: MODES["25:5"].work,
   isRunning: false,
   intervalId: null,
   currentStage: 1,
-  statusKey: "oven_ready",
+  statusKey: "select_recipe_idle",
   isDrawerOpen: false,
   isSpotifyOpen: false,
   isInventoryOpen: false,
@@ -173,7 +175,17 @@ function t(key, vars = {}) {
 }
 
 function getSelectedRecipe() {
-  return RECIPES.find(r => r.id === state.selectedRecipeId) || RECIPES[0];
+  if (!state.selectedRecipeId) return null;
+  return RECIPES.find(r => r.id === state.selectedRecipeId) || null;
+}
+
+function showEmptyOvenImage() {
+  const emptyPath = "assets/empty_oven.png";
+  if (!stageImage.src.endsWith(emptyPath)) {
+    stageImage.src = emptyPath;
+  }
+  stageImage.classList.remove("hidden");
+  fallbackKitchen.classList.add("hidden");
 }
 
 // =========================================
@@ -231,7 +243,7 @@ function renderInventory() {
 }
 
 function recordCompletedBake() {
-  const recipe = getSelectedRecipe();
+  const recipe = getSelectedRecipe() || RECIPES.find(r => r.mode === state.mode) || RECIPES[0];
   const earnedMinutes = Math.round(MODES[state.mode].work / 60);
 
   state.inventory[recipe.id] = (state.inventory[recipe.id] || 0) + 1;
@@ -297,6 +309,17 @@ function calculateStage() {
 
 function updateStageVisuals() {
   const recipe = getSelectedRecipe();
+
+  // 1. Hiçbir tarif seçili değilse içi boş fırını göster
+  if (!recipe) {
+    activeRecipeBadge.classList.add("hidden");
+    stageStatusText.textContent = t("select_recipe_idle");
+    showEmptyOvenImage();
+    return;
+  }
+
+  // 2. Tarif seçiliyse rozeti göster ve aşama görselini yükle
+  activeRecipeBadge.classList.remove("hidden");
   const stage = calculateStage();
   state.currentStage = stage;
 
@@ -313,8 +336,7 @@ function updateStageVisuals() {
     fallbackKitchen.classList.add("hidden");
   };
   tester.onerror = () => {
-    stageImage.classList.add("hidden");
-    fallbackKitchen.classList.remove("hidden");
+    showEmptyOvenImage();
   };
   tester.src = imgPath;
 }
@@ -634,7 +656,7 @@ document.addEventListener("keydown", (e) => {
 // İlk Yükleme
 (function init() {
   const initialRecipe = getSelectedRecipe();
-  state.mode = initialRecipe.mode;
+  state.mode = initialRecipe ? initialRecipe.mode : "25:5";
   state.remainingSeconds = MODES[state.mode].work;
   spotifyIframe.src = state.spotifyEmbedUrl;
 
@@ -644,4 +666,5 @@ document.addEventListener("keydown", (e) => {
 
   applyLanguage();
   updateTimerDisplay();
+  scheduleMidnightReset();
 })();
