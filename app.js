@@ -17,6 +17,27 @@ const TRANSLATIONS = {
     inventory_title: "BAKED GOODS",
     inventory_empty: "No batches baked yet",
     select_recipe_idle: "Select a Recipe • Oven Idle",
+    confirm_title: "Switch Recipe?",
+    confirm_desc: "Your current baking progress will be reset. Are you sure?",
+    confirm_cancel: "Cancel",
+    confirm_ok: "Reset & Switch",
+    stats_heading: "BAKER STATS:",
+    total_time_label: "Total Time:",
+    streak_label: "Streak:",
+    rank_label: "Rank:",
+    inventory_title: "DAILY BATCH:",
+    inventory_empty: "Oven is cold... bake something!",
+    reset_note: "Resets\n06:00 AM",
+    days_unit: "{n} Days",
+    day_unit: "1 Day",
+    rank_cold: "Cold Oven",
+    rank_apprentice: "Apprentice",
+    rank_pastry: "Baker",
+    rank_head: "Head Baker",
+    rank_grand: "Master Chef",
+    hint_cold: "Bake 1 batch to light the oven!",
+    hint_next: "{n} more day(s) to {rank}",
+    hint_max: "Highest Baker Rank achieved!",
   },
   tr: {
     start: "BAŞLAT",
@@ -34,6 +55,27 @@ const TRANSLATIONS = {
     inventory_title: "PİŞEN ÜRÜNLER",
     inventory_empty: "Henüz fırından ürün çıkmadı",
     select_recipe_idle: "Tarif Seçin • Fırın Beklemede",
+    confirm_title: "Tarif Değiştirilsin mi?",
+    confirm_desc: "Devam eden pişirme süreci sıfırlanacak. Emin misin?",
+    confirm_cancel: "Vazgeç",
+    confirm_ok: "Sıfırla ve Geç",
+    stats_heading: "FIRINCI KAYDI:",
+    total_time_label: "Toplam Süre:",
+    streak_label: "Seri:",
+    rank_label: "Rütbe:",
+    inventory_title: "GÜNLÜK TEPSİ:",
+    inventory_empty: "Fırın soğuk... bir şeyler pişir!",
+    reset_note: "Her Sabah\n06:00 Sıfırlanır",
+    days_unit: "{n} Gün",
+    day_unit: "1 Gün",
+    rank_cold: "Soğuk Fırın",
+    rank_apprentice: "Çırak",
+    rank_pastry: "Kalfa",
+    rank_head: "Baş Fırıncı",
+    rank_grand: "Büyük Usta",
+    hint_cold: "Fırını yakmak için 1 ürün pişir!",
+    hint_next: "{rank} için {n} gün kaldı",
+    hint_max: "En yüksek fırıncı rütbesindesin!",
   }
 };
 
@@ -41,7 +83,7 @@ const MODES = {
   "25:5": { work: 25 * 60, break: 5 * 60 },
   "50:10": { work: 50 * 60, break: 10 * 60 }
 };
-
+//    TARİFLER
 const RECIPES = [
   {
     id: "cookie",
@@ -79,31 +121,62 @@ const RECIPES = [
     icon: "🥧",
     name: { en: "Warm Apple Pie", tr: "Sıcak Elmalı Turta" }
   }
+
+  // {
+  //   id: "cinnamon_roll",
+  //   mode: "25:5",
+  //   icon: "🥐", // Resim yüklenemezse yedek emoji
+  //   iconImg: "assets/recipes/cinnamon_roll/icon.png",
+  //   name: { en: "Cinnamon Roll", tr: "Tarçınlı Rulo" },
+  //   basePath: "assets/recipes/cinnamon_roll"
+  // },
+  // {
+  //   id: "sourdough_bread",
+  //   mode: "50:10",
+  //   icon: "🍞",
+  //   iconImg: "assets/recipes/sourdough_bread/icon.png",
+  //   name: { en: "Sourdough Bread", tr: "Ekşi Maya Ekmeği" },
+  //   basePath: "assets/recipes/sourdough_bread"
+  // }
 ];
 
 const DEFAULT_SPOTIFY_EMBED =
   "https://open.spotify.com/embed/playlist/37i9dQZF1DWWQRwui0ExPn?utm_source=generator&theme=0";
 
-function getTodayDateKey() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
+// Sabah 06:00 sınırına göre "Fırın Günü" anahtarı üretir (00:00 - 05:59 arası düne aittir)
+function getBakeryDayKey(dateObj = new Date()) {
+  const shifted = new Date(dateObj.getTime() - 6 * 60 * 60 * 1000);
+  const y = shifted.getFullYear();
+  const m = String(shifted.getMonth() + 1).padStart(2, "0");
+  const d = String(shifted.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 }
 
-function checkAndResetIfNewDay() {
-  const today = getTodayDateKey();
-  const savedDate = localStorage.getItem("pomobake_last_date");
+function getYesterdayBakeryDayKey() {
+  const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  return getBakeryDayKey(yesterday);
+}
 
-  if (savedDate !== today) {
-    localStorage.setItem("pomobake_last_date", today);
+function checkAndResetIfNewDay() {
+  const todayKey = getBakeryDayKey();
+  const savedDate = localStorage.getItem("pomobake_last_date");
+  const lastBakeDay = localStorage.getItem("pomobake_last_bake_day");
+
+  // Eğer son pişirme günü ne bugün ne de dün ise seri (streak) bozulmuştur -> 0 yap
+  if (lastBakeDay && lastBakeDay !== todayKey && lastBakeDay !== getYesterdayBakeryDayKey()) {
+    localStorage.setItem("pomobake_streak", "0");
+  }
+
+  // Yeni fırın gününe (sabah 06:00'dan sonra) geçildiyse SADECE günlük envanteri sıfırla
+  if (savedDate !== todayKey) {
+    localStorage.setItem("pomobake_last_date", todayKey);
     localStorage.setItem("pomobake_inventory", JSON.stringify({}));
-    localStorage.setItem("pomobake_focus_minutes", "0");
     return true;
   }
   return false;
 }
+
+checkAndResetIfNewDay();
 
 // Sayfa yüklenmeden önce tarih kontrolünü çalıştır
 checkAndResetIfNewDay();
@@ -129,9 +202,12 @@ const state = {
   statusKey: "select_recipe_idle",
   isDrawerOpen: false,
   isSpotifyOpen: false,
-  isInventoryOpen: false,
+  isStatsTicketOpen: localStorage.getItem("pomobake_stats_open") === "true",
+  isDailyTicketOpen: localStorage.getItem("pomobake_daily_open") === "true",
   inventory: loadInventory(),
   totalFocusMinutes: Number(localStorage.getItem("pomobake_focus_minutes")) || 0,
+  streakDays: Number(localStorage.getItem("pomobake_streak")) || 0,
+  lastBakeDay: localStorage.getItem("pomobake_last_bake_day") || "",
   spotifyEmbedUrl: localStorage.getItem("pomobake_spotify_url") || DEFAULT_SPOTIFY_EMBED
 };
 
@@ -149,15 +225,35 @@ const activeRecipeBadge = document.getElementById("active-recipe-badge");
 const stageItemPreview = document.getElementById("stage-item-preview");
 const stageStatusText = document.getElementById("stage-status-text");
 
-// Sağ Kenar Envanter & Spotify DOM Elemanları
-const inventoryDrawer = document.getElementById("inventory-drawer");
-const inventoryToggleBtn = document.getElementById("inventory-toggle-btn");
-const inventoryCountPill = document.getElementById("inventory-count-pill");
-const invTimeLabel = document.getElementById("inv-time-label");
-const inventoryPopoverTitle = document.getElementById("inventory-popover-title");
+// Çift Fiş (Sol: İstatistik & Rütbe / Sağ: Günlük Pişenler) DOM Elemanları
+const statsTicketDrawer = document.getElementById("stats-ticket-drawer");
+const statsTicketTab = document.getElementById("stats-ticket-tab");
+const statsTicketHeading = document.getElementById("stats-ticket-heading");
+const ticketTotalLabel = document.getElementById("ticket-total-label");
+const ticketStreakLabel = document.getElementById("ticket-streak-label");
+const ticketRankLabel = document.getElementById("ticket-rank-label");
 const totalFocusStat = document.getElementById("total-focus-stat");
-const bakedItemsList = document.getElementById("baked-items-list");
+const streakDaysStat = document.getElementById("streak-days-stat");
+const bakerRankStat = document.getElementById("baker-rank-stat");
+const nextRankHint = document.getElementById("next-rank-hint");
+const tabStreakBadge = document.getElementById("tab-streak-badge");
 
+const dailyTicketDrawer = document.getElementById("daily-ticket-drawer");
+const dailyTicketTab = document.getElementById("daily-ticket-tab");
+const inventoryCountPill = document.getElementById("inventory-count-pill");
+const inventoryPopoverTitle = document.getElementById("inventory-popover-title");
+const bakedItemsList = document.getElementById("baked-items-list");
+const ticketResetNote = document.getElementById("ticket-reset-note");
+
+// Onay Modalı DOM Elemanları
+const confirmModal = document.getElementById("confirm-modal");
+const confirmTitleEl = document.getElementById("confirm-title");
+const confirmDescEl = document.getElementById("confirm-desc");
+const confirmCancelBtn = document.getElementById("confirm-cancel-btn");
+const confirmOkBtn = document.getElementById("confirm-ok-btn");
+let pendingConfirmAction = null;
+
+// Spotify DOM Elemanları
 const spotifyToggleBtn = document.getElementById("spotify-toggle-btn");
 const spotifyPopover = document.getElementById("spotify-popover");
 const spotifyCloseBtn = document.getElementById("spotify-close-btn");
@@ -179,6 +275,29 @@ function getSelectedRecipe() {
   return RECIPES.find(r => r.id === state.selectedRecipeId) || null;
 }
 
+function isBakeInProgress() {
+  const fullSeconds = MODES[state.mode][state.phase];
+  return state.isRunning || state.remainingSeconds < fullSeconds;
+}
+
+function requestBakeSwitchConfirm(onConfirm) {
+  if (!isBakeInProgress()) {
+    onConfirm();
+    return;
+  }
+  pendingConfirmAction = onConfirm;
+  confirmTitleEl.textContent = t("confirm_title");
+  confirmDescEl.textContent = t("confirm_desc");
+  confirmCancelBtn.textContent = t("confirm_cancel");
+  confirmOkBtn.textContent = t("confirm_ok");
+  confirmModal.classList.remove("hidden");
+}
+
+function closeConfirmModal() {
+  confirmModal.classList.add("hidden");
+  pendingConfirmAction = null;
+}
+
 function showEmptyOvenImage() {
   const emptyPath = "assets/empty_oven.png";
   if (!stageImage.src.endsWith(emptyPath)) {
@@ -189,13 +308,42 @@ function showEmptyOvenImage() {
 }
 
 // =========================================
-// FIRIN ENVANTERİ & İSTATİSTİKLER
+// ÇİFT FİŞ SİSTEMİ, RÜTBELER & SABAH 06:00 DÖNGÜSÜ
 // =========================================
 
-function toggleInventoryPopover(forceState) {
-  const nextState = typeof forceState === "boolean" ? forceState : !state.isInventoryOpen;
-  state.isInventoryOpen = nextState;
-  inventoryDrawer.classList.toggle("is-open", nextState);
+function getBakerRankInfo(streakDays) {
+  if (streakDays >= 14) {
+    return { rankKey: "rank_grand", hintKey: "hint_max", remaining: 0, nextRankKey: null };
+  }
+  if (streakDays >= 7) {
+    return { rankKey: "rank_head", hintKey: "hint_next", remaining: 14 - streakDays, nextRankKey: "rank_grand" };
+  }
+  if (streakDays >= 3) {
+    return { rankKey: "rank_pastry", hintKey: "hint_next", remaining: 7 - streakDays, nextRankKey: "rank_head" };
+  }
+  if (streakDays >= 1) {
+    return { rankKey: "rank_apprentice", hintKey: "hint_next", remaining: 3 - streakDays, nextRankKey: "rank_pastry" };
+  }
+  return { rankKey: "rank_cold", hintKey: "hint_cold", remaining: 1, nextRankKey: "rank_apprentice" };
+}
+
+function syncTicketDrawerStates() {
+  statsTicketDrawer.classList.toggle("is-open", state.isStatsTicketOpen);
+  dailyTicketDrawer.classList.toggle("is-open", state.isDailyTicketOpen);
+}
+
+function toggleStatsTicket(forceState) {
+  const next = typeof forceState === "boolean" ? forceState : !state.isStatsTicketOpen;
+  state.isStatsTicketOpen = next;
+  localStorage.setItem("pomobake_stats_open", String(next));
+  statsTicketDrawer.classList.toggle("is-open", next);
+}
+
+function toggleDailyTicket(forceState) {
+  const next = typeof forceState === "boolean" ? forceState : !state.isDailyTicketOpen;
+  state.isDailyTicketOpen = next;
+  localStorage.setItem("pomobake_daily_open", String(next));
+  dailyTicketDrawer.classList.toggle("is-open", next);
 }
 
 function formatFocusDuration(minutes) {
@@ -210,19 +358,39 @@ function formatFocusDuration(minutes) {
   return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
 }
 
-function renderInventory() {
+function renderTickets() {
+  // 1. Sol Fiş: Kalıcı Toplam Süre, Streak & Rütbe
   totalFocusStat.textContent = formatFocusDuration(state.totalFocusMinutes);
-  bakedItemsList.innerHTML = "";
 
+  const dayText = state.streakDays === 1
+    ? t("day_unit")
+    : t("days_unit", { n: state.streakDays });
+  streakDaysStat.textContent = `🔥 ${dayText}`;
+  tabStreakBadge.textContent = `🔥${state.streakDays}`;
+
+  const rankInfo = getBakerRankInfo(state.streakDays);
+  bakerRankStat.textContent = t(rankInfo.rankKey);
+
+  if (rankInfo.hintKey === "hint_next") {
+    nextRankHint.textContent = t("hint_next", {
+      n: rankInfo.remaining,
+      rank: t(rankInfo.nextRankKey)
+    });
+  } else {
+    nextRankHint.textContent = t(rankInfo.hintKey);
+  }
+
+  // 2. Sağ Fiş: Günlük Pişen Ürünler (Papa's Pizza Şeritleri)
+  bakedItemsList.innerHTML = "";
   const entries = Object.entries(state.inventory).filter(([, count]) => count > 0);
   const totalBaked = entries.reduce((sum, [, count]) => sum + count, 0);
   inventoryCountPill.textContent = String(totalBaked);
 
   if (entries.length === 0) {
-    const emptySpan = document.createElement("span");
-    emptySpan.className = "inventory-empty";
-    emptySpan.textContent = t("inventory_empty");
-    bakedItemsList.appendChild(emptySpan);
+    const row = document.createElement("div");
+    row.className = "ticket-stripe";
+    row.innerHTML = `<span class="inventory-empty">${t("inventory_empty")}</span>`;
+    bakedItemsList.appendChild(row);
     return;
   }
 
@@ -230,29 +398,57 @@ function renderInventory() {
     const recipe = RECIPES.find(r => r.id === recipeId);
     if (!recipe) return;
 
-    const slot = document.createElement("div");
-    slot.className = "baked-slot";
     const name = recipe.name[state.lang] || recipe.name.en;
-    slot.title = `${name} (x${count})`;
-    slot.innerHTML = `
-      <span class="baked-slot-icon">${recipe.icon}</span>
-      <span class="baked-slot-count">x${count}</span>
+    const row = document.createElement("div");
+    row.className = "ticket-stripe";
+    row.innerHTML = `
+      <span>${recipe.icon} ${name}</span>
+      <span>x${count}</span>
     `;
-    bakedItemsList.appendChild(slot);
+    bakedItemsList.appendChild(row);
   });
 }
 
 function recordCompletedBake() {
+  checkAndResetIfNewDay();
+  state.inventory = loadInventory();
+
   const recipe = getSelectedRecipe() || RECIPES.find(r => r.mode === state.mode) || RECIPES[0];
   const earnedMinutes = Math.round(MODES[state.mode].work / 60);
+  const todayKey = getBakeryDayKey();
+  const yesterdayKey = getYesterdayBakeryDayKey();
 
+  // Günlük ürün & kalıcı toplam süre güncellemesi
   state.inventory[recipe.id] = (state.inventory[recipe.id] || 0) + 1;
   state.totalFocusMinutes += earnedMinutes;
+
+  // Streak güncellemesi (günde ilk pişirmede +1 artar)
+  if (state.lastBakeDay !== todayKey) {
+    if (state.lastBakeDay === yesterdayKey) {
+      state.streakDays += 1;
+    } else {
+      state.streakDays = 1;
+    }
+    state.lastBakeDay = todayKey;
+    localStorage.setItem("pomobake_streak", String(state.streakDays));
+    localStorage.setItem("pomobake_last_bake_day", todayKey);
+  }
 
   localStorage.setItem("pomobake_inventory", JSON.stringify(state.inventory));
   localStorage.setItem("pomobake_focus_minutes", String(state.totalFocusMinutes));
 
-  renderInventory();
+  renderTickets();
+}
+
+function scheduleMorningResetCheck() {
+  // Her dakika sabah 06:00 sınırını kontrol eder
+  setInterval(() => {
+    if (checkAndResetIfNewDay()) {
+      state.inventory = {};
+      state.streakDays = Number(localStorage.getItem("pomobake_streak")) || 0;
+      renderTickets();
+    }
+  }, 60 * 1000);
 }
 
 // =========================================
@@ -318,7 +514,7 @@ function updateStageVisuals() {
     return;
   }
 
-  // 2. Tarif seçiliyse rozeti göster ve aşama görselini yükle
+  // 2. Tarif seçiliyse rozeti göster
   activeRecipeBadge.classList.remove("hidden");
   const stage = calculateStage();
   state.currentStage = stage;
@@ -328,7 +524,11 @@ function updateStageVisuals() {
   stageItemPreview.textContent = recipe.icon;
   stageStatusText.textContent = t(state.statusKey, { stage });
 
-  const imgPath = `assets/recipes/${recipe.id}/stage_${stage}.png`;
+  // Mola aşamasındaysak tarifadı_break.png göster, yoksa empty_oven.png'ye düş
+  const imgPath = state.phase === "break"
+    ? `assets/recipes/${recipe.id}/${recipe.id}_break.png`
+    : `assets/recipes/${recipe.id}/stage_${stage}.png`;
+
   const tester = new Image();
   tester.onload = () => {
     stageImage.src = imgPath;
@@ -415,7 +615,7 @@ function closeRecipeDrawer() {
   state.isDrawerOpen = false;
 }
 
-function selectRecipe(recipe) {
+function applyRecipeSelection(recipe) {
   if (typeof playRecipeSelectSound === "function") playRecipeSelectSound();
 
   state.selectedRecipeId = recipe.id;
@@ -426,12 +626,18 @@ function selectRecipe(recipe) {
     modeBtns.forEach(btn => {
       btn.classList.toggle("active", btn.dataset.mode === recipe.mode);
     });
-    resetTimer(true); // Mod değişirken reset sesi çalmasın, tarif seçim sesi duyulsun
-  } else {
-    updateStageVisuals();
   }
-
+  resetTimer(true);
   closeRecipeDrawer();
+}
+
+function selectRecipe(recipe) {
+  if (recipe.id === state.selectedRecipeId && !isBakeInProgress()) {
+    closeRecipeDrawer();
+    return;
+  }
+  closeRecipeDrawer();
+  requestBakeSwitchConfirm(() => applyRecipeSelection(recipe));
 }
 
 function applyLanguage() {
@@ -441,8 +647,12 @@ function applyLanguage() {
   startBtn.textContent = state.isRunning ? t("pause") : t("start");
   resetBtn.textContent = t("reset");
 
-  invTimeLabel.textContent = t("inv_time_label");
+  statsTicketHeading.textContent = t("stats_heading");
+  ticketTotalLabel.textContent = t("total_time_label");
+  ticketStreakLabel.textContent = t("streak_label");
+  ticketRankLabel.textContent = t("rank_label");
   inventoryPopoverTitle.textContent = t("inventory_title");
+  ticketResetNote.innerHTML = t("reset_note").replace("\n", "<br/>");
 
   const spotifyTitleEl = spotifyPopover.querySelector("[data-i18n='spotify_title']");
   if (spotifyTitleEl) spotifyTitleEl.textContent = t("spotify_title");
@@ -450,7 +660,7 @@ function applyLanguage() {
   spotifyLoadBtn.textContent = t("load");
 
   updateStageVisuals();
-  renderInventory();
+  renderTickets();
 }
 
 function updateTimerDisplay() {
@@ -512,9 +722,8 @@ function toggleTimer() {
 function handlePhaseComplete() {
   clearInterval(state.intervalId);
 
-  if (typeof playOvenDing === "function") playOvenDing();
-
   if (state.phase === "work") {
+    if (typeof playBreakTinkSound === "function") playBreakTinkSound();
     recordCompletedBake();
     state.phase = "break";
     state.remainingSeconds = MODES[state.mode].break;
@@ -522,6 +731,7 @@ function handlePhaseComplete() {
     updateTimerDisplay();
     startCountdownLoop();
   } else {
+    if (typeof playOvenDing === "function") playOvenDing();
     state.isRunning = false;
     state.phase = "work";
     state.remainingSeconds = MODES[state.mode].work;
@@ -549,18 +759,22 @@ function handleModeButtonClick(e, targetMode) {
   if (typeof playClickSound === "function") playClickSound();
 
   if (state.mode !== targetMode) {
-    state.mode = targetMode;
-    modeBtns.forEach(btn => {
-      btn.classList.toggle("active", btn.dataset.mode === targetMode);
+    requestBakeSwitchConfirm(() => {
+      state.mode = targetMode;
+      modeBtns.forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.mode === targetMode);
+      });
+
+      const defaultRecipe = RECIPES.find(r => r.mode === targetMode);
+      if (defaultRecipe) {
+        state.selectedRecipeId = defaultRecipe.id;
+        localStorage.setItem("pomobake_recipe", defaultRecipe.id);
+      }
+
+      resetTimer(true);
+      openRecipeDrawer(targetMode);
     });
-
-    const defaultRecipe = RECIPES.find(r => r.mode === targetMode);
-    if (defaultRecipe) {
-      state.selectedRecipeId = defaultRecipe.id;
-      localStorage.setItem("pomobake_recipe", defaultRecipe.id);
-    }
-
-    resetTimer(true);
+    return;
   }
   openRecipeDrawer(targetMode);
 }
@@ -571,6 +785,21 @@ function handleModeButtonClick(e, targetMode) {
 
 startBtn.addEventListener("click", toggleTimer);
 resetBtn.addEventListener("click", () => resetTimer(false));
+
+confirmCancelBtn.addEventListener("click", () => {
+  if (typeof playClickSound === "function") playClickSound();
+  closeConfirmModal();
+});
+
+confirmOkBtn.addEventListener("click", () => {
+  const action = pendingConfirmAction;
+  closeConfirmModal();
+  if (typeof action === "function") action();
+});
+
+confirmModal.addEventListener("click", (e) => {
+  if (e.target === confirmModal) closeConfirmModal();
+});
 
 langToggleBtn.addEventListener("click", () => {
   if (typeof playClickSound === "function") playClickSound();
@@ -584,7 +813,6 @@ modeBtns.forEach(btn => {
   const targetMode = btn.dataset.mode;
   btn.addEventListener("mouseenter", () => {
     if (state.isSpotifyOpen) toggleSpotifyPopover(false);
-    if (state.isInventoryOpen) toggleInventoryPopover(false);
     openRecipeDrawer(targetMode);
   });
   btn.addEventListener("mouseleave", scheduleDrawerClose);
@@ -594,25 +822,31 @@ modeBtns.forEach(btn => {
 recipeDrawer.addEventListener("mouseenter", cancelDrawerClose);
 recipeDrawer.addEventListener("mouseleave", scheduleDrawerClose);
 
-// Sağ Kenar Envanter Çekmecesi Aç/Kapat
-inventoryToggleBtn.addEventListener("click", (e) => {
+// Sol Fiş Kulakçığı (Total Time & Streak Rütbesi)
+statsTicketTab.addEventListener("click", (e) => {
   e.stopPropagation();
-  if (typeof playClickSound === "function") playClickSound();
+  if (typeof playTicketPaperSound === "function") playTicketPaperSound();
   closeRecipeDrawer();
-  if (state.isSpotifyOpen) toggleSpotifyPopover(false);
-  toggleInventoryPopover();
+  toggleStatsTicket();
 });
 
-inventoryDrawer.addEventListener("click", (e) => {
+statsTicketDrawer.addEventListener("click", (e) => e.stopPropagation());
+
+// Sağ Fiş Kulakçığı (Günlük Pişenler)
+dailyTicketTab.addEventListener("click", (e) => {
   e.stopPropagation();
+  if (typeof playTicketPaperSound === "function") playTicketPaperSound();
+  closeRecipeDrawer();
+  toggleDailyTicket();
 });
+
+dailyTicketDrawer.addEventListener("click", (e) => e.stopPropagation());
 
 // Spotify Aç/Kapat
 spotifyToggleBtn.addEventListener("click", (e) => {
   e.stopPropagation();
   if (typeof playSpotifySound === "function") playSpotifySound();
   closeRecipeDrawer();
-  if (state.isInventoryOpen) toggleInventoryPopover(false);
   toggleSpotifyPopover();
 });
 
@@ -630,16 +864,20 @@ spotifyUrlInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter") handleLoadCustomSpotify();
 });
 
-// Dışarı tıklayınca açık pencereleri kapat
+// Dışarı tıklayınca açık tarif çekmecesi veya Spotify'ı kapat (Fişler kullanıcı kapatana kadar açık kalır!)
 document.addEventListener("click", () => {
   if (state.isDrawerOpen) closeRecipeDrawer();
   if (state.isSpotifyOpen) toggleSpotifyPopover(false);
-  if (state.isInventoryOpen) toggleInventoryPopover(false);
 });
 
 // Klavye Kısayolları
 document.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+
+  if (e.key === "Escape" && !confirmModal.classList.contains("hidden")) {
+    closeConfirmModal();
+    return;
+  }
 
   if (e.code === "Space") {
     e.preventDefault();
@@ -649,7 +887,6 @@ document.addEventListener("keydown", (e) => {
   } else if (e.key === "Escape") {
     if (state.isDrawerOpen) closeRecipeDrawer();
     if (state.isSpotifyOpen) toggleSpotifyPopover(false);
-    if (state.isInventoryOpen) toggleInventoryPopover(false);
   }
 });
 
@@ -664,7 +901,9 @@ document.addEventListener("keydown", (e) => {
     btn.classList.toggle("active", btn.dataset.mode === state.mode);
   });
 
+  syncTicketDrawerStates();
   applyLanguage();
   updateTimerDisplay();
-  scheduleMidnightReset();
+  scheduleMorningResetCheck();
 })();
+

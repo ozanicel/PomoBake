@@ -212,3 +212,89 @@ function playOvenDing() {
     osc.stop(now + 1.0);
   });
 }
+
+// 8. Mola Geçişi Sesi (Dikkat Çekici, Sıcak Melodik Fırın / Pastane Zili)
+function playBreakTinkSound() {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+
+  // Yukarı doğru yükselen parlak ve neşeli "pişirme tamamlandı!" melodisi (C6 -> E6 -> G6 -> C7)
+  const notes = [
+    { freq: 1046.50, offset: 0.00, decay: 0.45, peak: 0.14 }, // C6
+    { freq: 1318.51, offset: 0.11, decay: 0.45, peak: 0.14 }, // E6
+    { freq: 1567.98, offset: 0.22, decay: 0.50, peak: 0.15 }, // G6
+    { freq: 2093.00, offset: 0.34, decay: 0.85, peak: 0.17 }  // C7 (uzun çınlayan final notası)
+  ];
+
+  notes.forEach(n => {
+    const start = now + n.offset;
+
+    // Ana sıcak zil gövdesi (triangle + sine karışımı)
+    const oscMain = ctx.createOscillator();
+    const oscHarmonic = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    oscMain.type = "triangle";
+    oscMain.frequency.setValueAtTime(n.freq, start);
+
+    oscHarmonic.type = "sine";
+    oscHarmonic.frequency.setValueAtTime(n.freq * 2, start);
+
+    const harmonicGain = ctx.createGain();
+    harmonicGain.gain.setValueAtTime(0.25, start);
+
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(n.peak, start + 0.001);
+    gain.gain.exponentialRampToValueAtTime(0.0006, start + n.decay);
+
+    oscMain.connect(gain);
+    oscHarmonic.connect(harmonicGain);
+    harmonicGain.connect(gain);
+    gain.connect(ctx.destination);
+
+    oscMain.start(start);
+    oscHarmonic.start(start);
+    oscMain.stop(start + n.decay + 0.03);
+    oscHarmonic.stop(start + n.decay + 0.03);
+  });
+}
+
+// 9. Fiş Açma/Kapama Kağıt Hışırtısı Sesi (Papa's Pizza Ticket Sound)
+function playTicketPaperSound() {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const duration = 0.085;
+  const bufferSize = Math.floor(ctx.sampleRate * duration);
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+
+  for (let i = 0; i < bufferSize; i++) {
+    const env = Math.sin((i / bufferSize) * Math.PI);
+    data[i] = (Math.random() * 2 - 1) * env;
+  }
+
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.setValueAtTime(1600, now);
+  filter.frequency.exponentialRampToValueAtTime(2800, now + duration);
+  filter.Q.setValueAtTime(1.1, now);
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(0.09, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+  noise.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+
+  noise.start(now);
+  noise.stop(now + duration + 0.01);
+}

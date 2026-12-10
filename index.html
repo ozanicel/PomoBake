@@ -77,67 +77,132 @@
       </div>
     </header>
 
-    <!-- EN SAĞ KENARA YAPIŞIK ÇİZGİ & SOLA AÇILAN ENVANTER ÇEKMECESİ -->
-    <aside id="inventory-drawer" class="inventory-edge-drawer">
-      <button id="inventory-toggle-btn" class="inventory-edge-tab" type="button" aria-label="Toggle Inventory">
-        <span class="edge-line"></span>
-        <span id="inventory-count-pill" class="edge-badge">0</span>
-      </button>
-
-      <div class="inventory-drawer-panel">
-        <!-- Bölüm 1: Geçirilen Süre -->
-        <div class="inv-section">
-          <div id="inv-time-label" class="inv-section-title">TIME SPENT</div>
-          <div class="inv-time-card">
-            <span class="inv-time-icon">⏱️</span>
-            <span id="total-focus-stat" class="inv-time-value">0m</span>
-          </div>
-        </div>
-
-        <!-- Bölüm 2: Pişen Ürünler -->
-        <div class="inv-section">
-          <div id="inventory-popover-title" class="inv-section-title">BAKED GOODS</div>
-          <div id="baked-items-list" class="baked-items-grid">
-            <span class="inventory-empty">No batches baked yet</span>
-          </div>
-        </div>
-      </div>
-    </aside>
-
     <!-- ZONE B: 21:9 Kitchen & Oven Stage (%60) -->
     <main class="zone-b">
-      <div id="oven-stage" class="oven-stage">
-        <img id="stage-image" class="stage-image hidden" alt="Oven Stage" />
+      <div class="zone-b-stage-wrapper">
+        
+        <!-- SOL FİŞ: Kalıcı Toplam Süre & Streak Rütbesi -->
+        <aside id="stats-ticket-drawer" class="ticket-drawer ticket-left">
+          <div class="papa-ticket">
+            <div class="ticket-top-bar">
+              <span class="ticket-brand">PomoBake</span>
+              <span class="ticket-pin-hole" aria-hidden="true"></span>
+              <span class="ticket-brand">Log</span>
+            </div>
+            <div class="ticket-dashed-line"></div>
+            <div id="stats-ticket-heading" class="ticket-main-heading">BAKER STATS:</div>
 
-        <div id="fallback-kitchen" class="fallback-kitchen">
-          <div class="cabinet cabinet-left"></div>
-          
-          <div class="oven-unit">
-            <div class="oven-panel">
-              <span id="active-recipe-badge" class="active-recipe-badge">🍪 Choco Cookie</span>
-              <div class="oven-knobs">
-                <span class="oven-knob"></span>
-                <span class="oven-knob"></span>
+            <div class="ticket-stripes">
+              <div class="ticket-stripe">
+                <span id="ticket-total-label" class="stripe-label">Total Time:</span>
+                <span id="total-focus-stat" class="stripe-value">0m</span>
+              </div>
+              <div class="ticket-stripe">
+                <span id="ticket-streak-label" class="stripe-label">Streak:</span>
+                <span id="streak-days-stat" class="stripe-value">🔥 0 Days</span>
+              </div>
+              <div class="ticket-stripe ticket-rank-row">
+                <span id="ticket-rank-label" class="stripe-label">Rank:</span>
+                <span id="baker-rank-stat" class="stripe-rank-badge">Cold Oven</span>
+              </div>
+              <div class="ticket-stripe ticket-next-row">
+                <span id="next-rank-hint" class="stripe-hint">Bake 1 batch to light the oven!</span>
               </div>
             </div>
-            <div class="oven-window">
-              <div id="oven-glow" class="oven-glow"></div>
-              <div id="stage-item-preview" class="stage-item-preview">🍪</div>
-              <div class="oven-rack"></div>
-              <div id="stage-status-text" class="stage-status-text">
-                Oven Ready • Stage 1/6
-              </div>
+
+            <div class="ticket-footer">
+             
             </div>
           </div>
 
-          <div class="cabinet cabinet-right"></div>
+          <button id="stats-ticket-tab" class="ticket-tab tab-left" type="button" aria-label="Toggle Baker Stats">
+            <span class="tab-notch"></span>
+            <span id="tab-streak-badge" class="tab-mini-text">🔥0</span>
+          </button>
+        </aside>
+
+        <!-- ORTA: 21:9 Fırın Sahnesi -->
+        <div id="oven-stage" class="oven-stage">
+          <img id="stage-image" class="stage-image hidden" alt="Oven Stage" />
+
+          <div id="fallback-kitchen" class="fallback-kitchen">
+            <div class="cabinet cabinet-left"></div>
+            
+            <div class="oven-unit">
+              <div class="oven-panel">
+                <span id="active-recipe-badge" class="active-recipe-badge">🍪 Choco Cookie</span>
+                <div class="oven-knobs">
+                  <span class="oven-knob"></span>
+                  <span class="oven-knob"></span>
+                </div>
+              </div>
+              <div class="oven-window">
+                <div id="oven-glow" class="oven-glow"></div>
+                <div id="stage-item-preview" class="stage-item-preview">🍪</div>
+                <div class="oven-rack"></div>
+                <div id="stage-status-text" class="stage-status-text">
+                  Oven Ready • Stage 1/6
+                </div>
+              </div>
+            </div>
+
+            <div class="cabinet cabinet-right"></div>
+          </div>
         </div>
+
+        <!-- SAĞ FİŞ: Günlük Pişen Ürünler (Daily Batch) -->
+        <aside id="daily-ticket-drawer" class="ticket-drawer ticket-right">
+          <button id="daily-ticket-tab" class="ticket-tab tab-right" type="button" aria-label="Toggle Daily Batch">
+            <span class="tab-notch"></span>
+            <span id="inventory-count-pill" class="tab-mini-text">0</span>
+          </button>
+
+          <div class="papa-ticket">
+            <div class="ticket-top-bar">
+              <span class="ticket-brand">PomoBake</span>
+              <span class="ticket-pin-hole" aria-hidden="true"></span>
+              <span class="ticket-brand">Order</span>
+            </div>
+            <div class="ticket-dashed-line"></div>
+            <div id="inventory-popover-title" class="ticket-main-heading">DAILY BATCH:</div>
+
+            <div id="baked-items-list" class="ticket-stripes ticket-scroll-area">
+              <div class="ticket-stripe">
+                <span class="inventory-empty">Oven is cold... bake something!</span>
+              </div>
+            </div>
+
+            <div class="ticket-footer">
+              <span id="ticket-reset-note" class="ticket-signature">Resets<br/>06:00 AM</span>
+              
+            </div>
+          </div>
+        </aside>
+
       </div>
     </main>
 
   </div>
+   <!-- Tarif / Mod Değiştirme Onay Modalı -->
+  <div id="confirm-modal" class="confirm-overlay hidden" role="dialog" aria-modal="true">
+    <div class="confirm-box">
+      <div class="confirm-icon">🔥</div>
+      <h3 id="confirm-title" class="confirm-title">Switch Recipe?</h3>
+      <p id="confirm-desc" class="confirm-desc">
+        Your current baking progress will be reset. Are you sure?
+      </p>
+      <div class="confirm-actions">
+        <button id="confirm-cancel-btn" class="action-btn secondary" type="button">Cancel</button>
+        <button id="confirm-ok-btn" class="action-btn primary" type="button">Reset &amp; Switch</button>
+      </div>
+    </div>
+  </div>
 
   <script src="sound.js"></script>
   <script src="app.js"></script>
+
+ 
+
+
 </body>
 </html>
