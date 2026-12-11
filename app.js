@@ -215,6 +215,8 @@ const state = {
 const timerDisplay = document.getElementById("timer-display");
 const startBtn = document.getElementById("start-btn");
 const resetBtn = document.getElementById("reset-btn");
+const pipBtn = document.getElementById("pip-btn");
+let pipWindow = null;
 const langToggleBtn = document.getElementById("lang-toggle-btn");
 const modeBtns = document.querySelectorAll(".mode-btn");
 const recipeDrawer = document.getElementById("recipe-drawer");
@@ -670,6 +672,7 @@ function updateTimerDisplay() {
 
   timerDisplay.textContent = formatted;
   document.title = `${formatted} • PomoBake`;
+  syncPipWindow();
 }
 
 function setOvenVisualState(isBaking, statusKey) {
@@ -780,11 +783,210 @@ function handleModeButtonClick(e, targetMode) {
 }
 
 // =========================================
+// POP-OUT TIMER (DOCUMENT PICTURE-IN-PICTURE)
+// =========================================
+
+function getPipStyles() {
+  return `
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #1c1714;
+      color: #f4ece4;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      overflow: hidden;
+    }
+    .pip-card {
+      width: 100%;
+      height: 100%;
+      background: #1c1714;
+      border-top: 2px solid #332924;
+      padding: 10px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: inset 0 0 22px rgba(217, 130, 59, 0.08);
+      transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+    .pip-card.is-baking {
+      border-top-color: #d9823b;
+      box-shadow: inset 0 0 26px rgba(217, 130, 59, 0.22);
+    }
+    .pip-top {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: #9c8c80;
+      font-weight: 600;
+    }
+    .pip-recipe {
+      color: #f5dec4;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 140px;
+    }
+    .pip-main-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 2px;
+    }
+    .pip-time {
+      font-size: clamp(1.7rem, 12vw, 2.2rem);
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      color: #f4ece4;
+    }
+    .pip-icon-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #e08b44 0%, #c46d27 100%);
+      color: #16110e;
+      border: 1px solid #eba163;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      font-weight: 800;
+      cursor: pointer;
+      flex-shrink: 0;
+      box-shadow: 0 2px 0 #7a3f11;
+      transition: transform 0.08s ease;
+    }
+    .pip-icon-btn:active {
+      transform: translateY(1px);
+      box-shadow: 0 1px 0 #7a3f11;
+    }
+  `;
+}
+
+function syncPipWindow() {
+  if (!pipWindow || pipWindow.closed) return;
+
+  const doc = pipWindow.document;
+  const timeEl = doc.getElementById("pip-time");
+  const recipeEl = doc.getElementById("pip-recipe");
+  const stageEl = doc.getElementById("pip-stage");
+  const toggleBtnEl = doc.getElementById("pip-toggle-btn");
+  const cardEl = doc.getElementById("pip-card");
+
+  if (!timeEl) return;
+
+  const recipe = typeof getSelectedRecipe === "function" ? getSelectedRecipe() : null;
+  const label = state.phase === "break"
+    ? (state.lang === "tr" ? "MOLA" : "BREAK")
+    : (recipe ? `${recipe.icon} ${recipe.name[state.lang] || recipe.name.en}` : "PomoBake");
+
+  timeEl.textContent = timerDisplay.textContent;
+  recipeEl.textContent = label;
+  stageEl.textContent = state.phase === "break" ? "☕" : `Stage ${state.currentStage}/4`;
+  toggleBtnEl.textContent = state.isRunning ? "⏸" : "▶";
+  toggleBtnEl.title = state.isRunning ? (state.lang === "tr" ? "Duraklat" : "Pause") : (state.lang === "tr" ? "Başlat" : "Start");
+  cardEl.classList.toggle("is-baking", state.isRunning && state.phase === "work");
+}
+
+async function togglePipTimer() {
+  if (pipWindow && !pipWindow.closed) {
+    pipWindow.close();
+    pipWindow = null;
+    pipBtn.classList.remove("is-active");
+    return;
+  }
+
+  const DEFAULT_W = 220;
+  const DEFAULT_H = 96;
+  const MIN_W = 195;
+  const MAX_W = 290;
+  const MIN_H = 88;
+  const MAX_H = 125;
+
+  if ("documentPictureInPicture" in window) {
+    try {
+      pipWindow = await window.documentPictureInPicture.requestWindow({
+        width: DEFAULT_W,
+        height: DEFAULT_H,
+        preferInitialWindowPlacement: true
+      });
+
+      pipWindow.addEventListener("resize", () => {
+        if (!pipWindow || pipWindow.closed) return;
+        try {
+          const clampedW = Math.min(MAX_W, Math.max(MIN_W, pipWindow.outerWidth));
+          const clampedH = Math.min(MAX_H, Math.max(MIN_H, pipWindow.outerHeight));
+          if (pipWindow.outerWidth !== clampedW || pipWindow.outerHeight !== clampedH) {
+            pipWindow.resizeTo(clampedW, clampedH);
+          }
+        } catch (_) {}
+      });
+    } catch (err) {
+      console.warn("PiP açılamadı:", err);
+      return;
+    }
+  } else {
+    pipWindow = window.open("", "PomoBakeMini", `width=${DEFAULT_W},height=${DEFAULT_H},resizable=no`);
+    if (!pipWindow) return;
+  }
+
+  const doc = pipWindow.document;
+  doc.title = "PomoBake Mini";
+
+  const styleEl = doc.createElement("style");
+  styleEl.textContent = getPipStyles();
+  doc.head.appendChild(styleEl);
+
+  const recipe = typeof getSelectedRecipe === "function" ? getSelectedRecipe() : null;
+  const label = state.phase === "break"
+    ? (state.lang === "tr" ? "MOLA" : "BREAK")
+    : (recipe ? `${recipe.icon} ${recipe.name[state.lang] || recipe.name.en}` : "PomoBake");
+  const iconChar = state.isRunning ? "⏸" : "▶";
+
+  doc.body.innerHTML = `
+    <div class="pip-card ${state.isRunning && state.phase === "work" ? "is-baking" : ""}" id="pip-card">
+      <div class="pip-top">
+        <span class="pip-recipe" id="pip-recipe">${label}</span>
+        <span class="pip-stage" id="pip-stage">${state.phase === "break" ? "☕" : `Stage ${state.currentStage}/4`}</span>
+      </div>
+      <div class="pip-main-row">
+        <div class="pip-time" id="pip-time">${timerDisplay.textContent}</div>
+        <button id="pip-toggle-btn" class="pip-icon-btn" title="Start / Pause">${iconChar}</button>
+      </div>
+    </div>
+  `;
+
+  doc.getElementById("pip-toggle-btn").addEventListener("click", () => {
+    toggleTimer();
+    syncPipWindow();
+  });
+
+  pipBtn.classList.add("is-active");
+
+  pipWindow.addEventListener("pagehide", () => {
+    pipWindow = null;
+    pipBtn.classList.remove("is-active");
+  });
+}
+
+
+// =========================================
 // EVENT LISTENER'LAR
 // =========================================
 
 startBtn.addEventListener("click", toggleTimer);
 resetBtn.addEventListener("click", () => resetTimer(false));
+
+pipBtn.addEventListener("click", () => {
+  if (typeof playButtonClick === "function") playButtonClick();
+  togglePipTimer();
+});
 
 confirmCancelBtn.addEventListener("click", () => {
   if (typeof playClickSound === "function") playClickSound();
